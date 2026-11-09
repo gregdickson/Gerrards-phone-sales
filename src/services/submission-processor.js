@@ -1,6 +1,7 @@
 const ghlService = require('./ghl');
 const webhookService = require('./webhook');
 const folioService = require('./folio');
+const callTracking = require('./call-tracking');
 const config = require('../config');
 
 async function executeStep(prisma, submissionId, step, fn) {
@@ -94,6 +95,11 @@ async function processSubmission(prisma, submissionId) {
     return markFailed(prisma, submissionId);
   }
 
+  // Step 2b: Call tracking link (NON-FATAL). Only when the broker picked a tracked call on the form.
+  if (submission.trackedCallId) {
+    await linkTrackedCall(prisma, submission, contactId);
+  }
+
   // Step 3: GHL Create Note (NON-FATAL)
   await executeStep(prisma, submissionId, 'GHL_CONTACT_NOTE', () =>
     ghlService.createNote(contactId, formatNote(submission))
@@ -156,4 +162,18 @@ async function processSubmission(prisma, submissionId) {
   });
 }
 
-module.exports = { processSubmission, executeStep };
+// Link the picked call in SettledLoop, then put its lead id on the GHL contact (SL Lead ID), so the existing
+// "SettledLoop · Quoted / Won" workflows report this lead's quote and win against the ad click.
+async function linkTrackedCall(prisma, submission, contactId) {
+  return executeStep(prisma, submission.id, 'CALL_LINK', async () => {
+    const link = await callTracking.linkCall(submission.trackedCallId, contactId, submission.salesperson.name);
+    if (!link.success) return link;
+    const leadId = link.data.leadId;
+    await prisma.submission.update({ where: { id: submission.id }, data: { slLeadId: leadId } });
+    const field = await ghlService.setCustomFields(contactId, { sl_lead_id: leadId });
+    if (!field.success) return { ...field, error: `Linked (SL lead ${leadId}) but the GHL SL Lead ID write failed` };
+    return { success: true, status: field.status, responseBody: `SL lead ${leadId} on GHL contact ${contactId}` };
+  });
+}
+
+module.exports = { processSubmission, executeStep, linkTrackedCall };

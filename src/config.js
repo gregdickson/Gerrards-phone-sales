@@ -52,6 +52,11 @@ const config = {
   NUACOM_PASSWORD: requireEnv('NUACOM_PASSWORD'),
 
   OPENAI_API_KEY: requireEnv('OPENAI_API_KEY'),
+
+  // Call tracking link (optional: unset key = the form shows no call picker and nothing is linked).
+  SETTLEDLOOP_API_URL: (process.env.SETTLEDLOOP_API_URL || 'https://api.settledloop.com').replace(/\/+$/, ''),
+  SETTLEDLOOP_TENANT_ID: process.env.SETTLEDLOOP_TENANT_ID || 'gerrards-insurance',
+  SETTLEDLOOP_API_KEY: process.env.SETTLEDLOOP_API_KEY || '',
 };
 
 module.exports = config;

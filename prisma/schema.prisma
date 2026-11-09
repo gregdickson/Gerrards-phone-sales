@@ -52,6 +52,8 @@ model User {
   name         String
   ghlUserId    String    @map("ghl_user_id")
   webhookUrl   String?   @map("webhook_url")
+  // 3CX extension, e.g. "113". Lets the lead form offer the pool calls this broker just answered (call tracking).
+  threecxExt   String?   @map("threecx_ext")
   role         Role      @default(STAFF)
   isActive     Boolean   @default(true) @map("is_active")
   lastLoginAt  DateTime? @map("last_login_at")
@@ -142,6 +144,11 @@ model Submission {
   ghlContactId          String?           @map("ghl_contact_id")
   ghlOpportunityId      String?           @map("ghl_opportunity_id")
   webhookResponseStatus Int?              @map("webhook_response_status")
+
+  // Call tracking (brain call-tracking spec): the SettledLoop pool call this lead came from, picked on the form,
+  // and the SettledLoop lead id written onto the GHL contact's SL Lead ID field.
+  trackedCallId         String?           @map("tracked_call_id")
+  slLeadId              String?           @map("sl_lead_id")
 
   // Per-form idempotency key. Unique constraint blocks duplicate rows from
   // double-clicks / back-button resubmits even under a concurrent race.

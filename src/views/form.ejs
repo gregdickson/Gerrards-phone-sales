@@ -9,6 +9,26 @@
     <input type="hidden" name="category_id" value="<%= category.id %>">
     <input type="hidden" name="submit_token" value="<%= typeof submitToken !== 'undefined' ? submitToken : '' %>">
 
+    <% if (typeof trackedCalls !== 'undefined' && trackedCalls.length) {
+         var picked = (typeof values !== 'undefined' && values.tracked_call_id !== undefined) ? values.tracked_call_id : (trackedCalls.length === 1 ? trackedCalls[0].id : ''); %>
+    <fieldset class="rounded-lg border p-4" style="border-color: var(--brand); background: #fff7f1;">
+      <legend class="text-sm font-medium px-1">Did this lead come from one of your recent calls?</legend>
+      <p class="text-xs text-mid mb-3">These callers rang after clicking one of our ads. Picking the right call lets Google learn which ads bring in real business.</p>
+      <div class="space-y-2">
+        <% trackedCalls.forEach(function (c) { %>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="radio" name="tracked_call_id" value="<%= c.id %>" <%= picked === c.id ? 'checked' : '' %>>
+          <span>Call at <%= describeCall(c) %></span>
+        </label>
+        <% }) %>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="radio" name="tracked_call_id" value="" <%= picked === '' ? 'checked' : '' %>>
+          <span>None of these (a referral, or a different call)</span>
+        </label>
+      </div>
+    </fieldset>
+    <% } %>
+
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div>
         <label for="lead_first_name" class="block text-sm font-medium mb-1.5">First Name *</label>

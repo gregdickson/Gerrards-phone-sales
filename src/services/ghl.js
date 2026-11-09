@@ -62,6 +62,14 @@ async function upsertContact({
   return result;
 }
 
+// Set custom fields on a contact. Keys WITHOUT the `contact.` prefix: the write API stores nothing for prefixed keys
+// (lead-distribution found this against live GHL, 6 Aug 2026).
+async function setCustomFields(contactId, fields) {
+  return ghlFetch('PUT', `/contacts/${contactId}`, {
+    customFields: Object.entries(fields).map(([key, value]) => ({ key: key.replace(/^contact\./, ''), field_value: String(value) })),
+  });
+}
+
 async function addTag(contactId, tag) {
   return ghlFetch('POST', `/contacts/${contactId}/tags`, {
     tags: [tag],
@@ -123,6 +131,7 @@ async function listUsers() {
 }
 
 module.exports = {
+  setCustomFields,
   upsertContact,
   addTag,
   createNote,

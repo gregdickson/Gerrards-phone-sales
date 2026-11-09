@@ -1,6 +1,6 @@
 const authenticate = require('../../middleware/authenticate');
 const authorize = require('../../middleware/authorize');
-const { executeStep } = require('../../services/submission-processor');
+const { executeStep, linkTrackedCall } = require('../../services/submission-processor');
 const ghlService = require('../../services/ghl');
 const webhookService = require('../../services/webhook');
 const folioService = require('../../services/folio');
@@ -84,7 +84,7 @@ async function adminSubmissionRoutes(fastify) {
   // POST /admin/submissions/:id/retry/:step — retry a failed step
   fastify.post('/submissions/:id/retry/:step', async (request, reply) => {
     const { id, step } = request.params;
-    const validSteps = ['GHL_CONTACT', 'GHL_TAG', 'GHL_CONTACT_NOTE', 'STAFF_WEBHOOK', 'GHL_OPPORTUNITY', 'FOLIO'];
+    const validSteps = ['GHL_CONTACT', 'GHL_TAG', 'GHL_CONTACT_NOTE', 'CALL_LINK', 'STAFF_WEBHOOK', 'GHL_OPPORTUNITY', 'FOLIO'];
 
     if (!validSteps.includes(step)) {
       reply.flash('error', 'Invalid step.');
@@ -207,6 +207,14 @@ async function adminSubmissionRoutes(fastify) {
         result = await executeStep(fastify.prisma, id, step, () =>
           folioService.createNewBusiness(submission)
         );
+        break;
+
+      case 'CALL_LINK':
+        if (!submission.ghlContactId || !submission.trackedCallId) {
+          reply.flash('error', 'Cannot retry the call link: it needs a GHL contact and a picked call.');
+          return reply.redirect(`/admin/submissions/${id}`);
+        }
+        result = await linkTrackedCall(fastify.prisma, submission, submission.ghlContactId);
         break;
     }
 

@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const authenticate = require('../middleware/authenticate');
 const config = require('../config');
+const callTracking = require('../services/call-tracking');
 
 async function submissionRoutes(fastify) {
   fastify.addHook('preHandler', authenticate);
@@ -26,11 +27,16 @@ async function submissionRoutes(fastify) {
       orderBy: { sortOrder: 'asc' },
     });
 
+    // Call tracking: the tracked-0800 calls this broker answered recently, offered as "which call was this?".
+    const trackedCalls = await callTracking.linkableCalls(request.user.threecxExt);
+
     return reply.view('form.ejs', {
       pageTitle: `New Lead — ${category.label}`,
       user: request.user,
       category,
       leadSources,
+      trackedCalls,
+      describeCall: callTracking.describe,
       csrfToken: await reply.generateCsrf(),
       googlePlacesApiKey: config.GOOGLE_PLACES_API_KEY,
       // Idempotency key for this form render — claimed on submit so a
@@ -71,11 +77,14 @@ async function submissionRoutes(fastify) {
         where: { isActive: true },
         orderBy: { sortOrder: 'asc' },
       });
+      const trackedCalls = await callTracking.linkableCalls(request.user.threecxExt);
       return reply.code(422).view('form.ejs', {
         pageTitle: `New Lead — ${category?.label || 'Unknown'}`,
         user: request.user,
         category: category || { label: 'Unknown', slug: '' },
         leadSources,
+        trackedCalls,
+        describeCall: callTracking.describe,
         csrfToken: await reply.generateCsrf(),
         googlePlacesApiKey: config.GOOGLE_PLACES_API_KEY,
         // Carry the same token through a validation re-render: no row was
@@ -109,6 +118,7 @@ async function submissionRoutes(fastify) {
           country: body.country?.trim() || 'NZ',
           postalCode: body.postal_code?.trim() || null,
           notes: body.notes.trim(),
+          trackedCallId: callTracking.ID_RE.test(body.tracked_call_id || '') ? body.tracked_call_id : null,
           submitToken,
         },
       });

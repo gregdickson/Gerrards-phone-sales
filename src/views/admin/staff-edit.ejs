@@ -53,6 +53,15 @@
     </div>
 
     <div>
+      <label for="threecx_ext" class="block text-sm font-medium mb-1.5">3CX extension</label>
+      <input type="text" id="threecx_ext" name="threecx_ext" inputmode="numeric" pattern="[0-9]{2,6}"
+             value="<%= staffMember ? staffMember.threecx_ext || staffMember.threecxExt || '' : '' %>"
+             placeholder="e.g. 113"
+             class="input-field">
+      <p class="text-xs text-mid mt-1">Lets the lead form offer this broker's recent calls from our ads (call tracking).</p>
+    </div>
+
+    <div>
       <label for="role" class="block text-sm font-medium mb-1.5">Role</label>
       <select id="role" name="role" class="input-field">
         <option value="STAFF" <%= (!staffMember || staffMember.role === 'STAFF') ? 'selected' : '' %>>Staff</option>

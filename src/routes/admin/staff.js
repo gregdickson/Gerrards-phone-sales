@@ -72,6 +72,7 @@ async function staffRoutes(fastify) {
         email,
         ghlUserId: body.ghl_user_id.trim(),
         webhookUrl: body.webhook_url?.trim() || null,
+        threecxExt: /^[0-9]{2,6}$/.test(body.threecx_ext?.trim() || '') ? body.threecx_ext.trim() : null,
         role: body.role === 'ADMIN' ? 'ADMIN' : 'STAFF',
       },
     });
@@ -150,6 +151,7 @@ async function staffRoutes(fastify) {
         email,
         ghlUserId: body.ghl_user_id.trim(),
         webhookUrl: body.webhook_url?.trim() || null,
+        threecxExt: /^[0-9]{2,6}$/.test(body.threecx_ext?.trim() || '') ? body.threecx_ext.trim() : null,
         role: body.role === 'ADMIN' ? 'ADMIN' : 'STAFF',
       },
     });
