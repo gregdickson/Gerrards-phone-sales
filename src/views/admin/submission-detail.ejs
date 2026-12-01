@@ -43,6 +43,10 @@
           <dd class="font-medium"><%= [submission.addressLine, submission.city, submission.state, submission.postalCode, submission.country].filter(Boolean).join(', ') || '—' %></dd>
         </div>
         <div>
+          <dt class="text-mid text-xs mb-0.5">Found us via</dt>
+          <dd class="font-medium"><%= (typeof foundViaText !== 'undefined' && foundViaText) || '—' %></dd>
+        </div>
+        <div>
           <dt class="text-mid text-xs mb-0.5">Lead Source</dt>
           <dd class="font-medium"><%= submission.leadSource.label %></dd>
         </div>

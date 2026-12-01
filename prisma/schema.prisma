@@ -23,6 +23,7 @@ enum SubmissionStep {
   GHL_TAG
   GHL_CONTACT_NOTE
   CALL_LINK
+  FOUND_VIA
   STAFF_WEBHOOK
   GHL_OPPORTUNITY
   FOLIO
@@ -150,6 +151,10 @@ model Submission {
   // and the SettledLoop lead id written onto the GHL contact's SL Lead ID field.
   trackedCallId         String?           @map("tracked_call_id")
   slLeadId              String?           @map("sl_lead_id")
+
+  // "How did they find Gerrards?" (src/services/found-via.js): option key + free text for referral / other.
+  foundVia              String?           @map("found_via")
+  foundViaDetail        String?           @map("found_via_detail")
 
   // Per-form idempotency key. Unique constraint blocks duplicate rows from
   // double-clicks / back-button resubmits even under a concurrent race.

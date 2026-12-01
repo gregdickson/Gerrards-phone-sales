@@ -146,6 +146,33 @@
       </div>
     </div>
 
+    <% if (typeof foundViaOptions !== 'undefined') {
+         var fvPicked = (typeof values !== 'undefined' && values.found_via) ? values.found_via
+                       : ((typeof picked !== 'undefined' && picked) ? 'google_ad' : '');
+         var fvDetail = (typeof values !== 'undefined' && values.found_via_detail) ? values.found_via_detail : ''; %>
+    <fieldset id="found-via" class="<%= typeof errors !== 'undefined' && errors.found_via ? 'error' : '' %>">
+      <legend class="block text-sm font-medium mb-1.5">How did they find Gerrards? *</legend>
+      <p class="text-xs text-mid mb-2">Ask the caller. It tells us which marketing actually brings in business.</p>
+      <p id="found-via-call-hint" class="text-xs mb-2" style="color: var(--brand-dark); <%= (typeof picked !== 'undefined' && picked) ? '' : 'display:none;' %>">
+        You picked a call from one of our Google ads above, so this is set to Google ad. Change it if the caller says otherwise.
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+        <% foundViaOptions.forEach(function (o) { %>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="radio" name="found_via" value="<%= o.key %>" required <%= fvPicked === o.key ? 'checked' : '' %>
+                 <% if (o.detail) { %>data-detail="<%= o.detail %>"<% } %><% if (o.detailRequired) { %> data-detail-required="1"<% } %>>
+          <span><%= o.label %></span>
+        </label>
+        <% }) %>
+      </div>
+      <input type="text" id="found_via_detail" name="found_via_detail" maxlength="200" value="<%= fvDetail %>"
+             class="input-field mt-2" style="display:none;">
+      <% if (typeof errors !== 'undefined' && errors.found_via) { %>
+      <p class="text-red-600 text-xs mt-1"><%= errors.found_via %></p>
+      <% } %>
+    </fieldset>
+    <% } %>
+
     <div>
       <label for="lead_source_id" class="block text-sm font-medium mb-1.5">Lead Source *</label>
       <select id="lead_source_id" name="lead_source_id" required
@@ -200,6 +227,35 @@
         if (label) label.textContent = 'Submitting…';
       }
     });
+  })();
+</script>
+
+<script>
+  // "How did they find Gerrards?": show the detail box for Referral / Other, and preset Google ad when the broker picks a
+  // tracked ad call (they can still change it).
+  (function () {
+    var box = document.getElementById('found_via_detail');
+    var hint = document.getElementById('found-via-call-hint');
+    if (!box) return;
+    function sync() {
+      var r = document.querySelector('input[name="found_via"]:checked');
+      var d = r && r.getAttribute('data-detail');
+      box.style.display = d ? '' : 'none';
+      box.placeholder = d || '';
+      box.required = !!(r && r.getAttribute('data-detail-required'));
+    }
+    document.querySelectorAll('input[name="found_via"]').forEach(function (r) { r.addEventListener('change', sync); });
+    document.querySelectorAll('input[name="tracked_call_id"]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        if (hint) hint.style.display = r.value ? '' : 'none';
+        if (r.value) {
+          var g = document.querySelector('input[name="found_via"][value="google_ad"]');
+          if (g) g.checked = true;
+          sync();
+        }
+      });
+    });
+    sync();
   })();
 </script>
 

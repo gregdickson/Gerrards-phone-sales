@@ -1,6 +1,7 @@
 const authenticate = require('../../middleware/authenticate');
 const authorize = require('../../middleware/authorize');
-const { executeStep, linkTrackedCall } = require('../../services/submission-processor');
+const { executeStep, linkTrackedCall, writeFoundVia } = require('../../services/submission-processor');
+const foundVia = require('../../services/found-via');
 const ghlService = require('../../services/ghl');
 const webhookService = require('../../services/webhook');
 const folioService = require('../../services/folio');
@@ -77,6 +78,7 @@ async function adminSubmissionRoutes(fastify) {
       pageTitle: `Submission ${submission.id.slice(0, 8)}`,
       user: request.user,
       submission,
+      foundViaText: foundVia.describe(submission.foundVia, submission.foundViaDetail),
       csrfToken: await reply.generateCsrf(),
     });
   });
@@ -84,7 +86,7 @@ async function adminSubmissionRoutes(fastify) {
   // POST /admin/submissions/:id/retry/:step — retry a failed step
   fastify.post('/submissions/:id/retry/:step', async (request, reply) => {
     const { id, step } = request.params;
-    const validSteps = ['GHL_CONTACT', 'GHL_TAG', 'GHL_CONTACT_NOTE', 'CALL_LINK', 'STAFF_WEBHOOK', 'GHL_OPPORTUNITY', 'FOLIO'];
+    const validSteps = ['GHL_CONTACT', 'GHL_TAG', 'GHL_CONTACT_NOTE', 'CALL_LINK', 'FOUND_VIA', 'STAFF_WEBHOOK', 'GHL_OPPORTUNITY', 'FOLIO'];
 
     if (!validSteps.includes(step)) {
       reply.flash('error', 'Invalid step.');
@@ -215,6 +217,14 @@ async function adminSubmissionRoutes(fastify) {
           return reply.redirect(`/admin/submissions/${id}`);
         }
         result = await linkTrackedCall(fastify.prisma, submission, submission.ghlContactId);
+        break;
+
+      case 'FOUND_VIA':
+        if (!submission.ghlContactId || !submission.foundVia) {
+          reply.flash('error', 'Cannot retry: it needs a GHL contact and an answer.');
+          return reply.redirect(`/admin/submissions/${id}`);
+        }
+        result = await writeFoundVia(fastify.prisma, submission, submission.ghlContactId);
         break;
     }
 

@@ -2,6 +2,7 @@ const ghlService = require('./ghl');
 const webhookService = require('./webhook');
 const folioService = require('./folio');
 const callTracking = require('./call-tracking');
+const foundVia = require('./found-via');
 const config = require('../config');
 
 async function executeStep(prisma, submissionId, step, fn) {
@@ -42,7 +43,8 @@ async function markFailed(prisma, submissionId) {
 }
 
 function formatNote(submission) {
-  return `Phone/Referral - ${submission.category.label} - ${submission.salesperson.name}\n\n${submission.notes}`;
+  const found = foundVia.describe(submission.foundVia, submission.foundViaDetail);
+  return `Phone/Referral - ${submission.category.label} - ${submission.salesperson.name}${found ? `\nFound us via: ${found}` : ''}\n\n${submission.notes}`;
 }
 
 async function processSubmission(prisma, submissionId) {
@@ -98,6 +100,11 @@ async function processSubmission(prisma, submissionId) {
   // Step 2b: Call tracking link (NON-FATAL). Only when the broker picked a tracked call on the form.
   if (submission.trackedCallId) {
     await linkTrackedCall(prisma, submission, contactId);
+  }
+
+  // Step 2c: "How did they find Gerrards?" onto the GHL contact (NON-FATAL).
+  if (submission.foundVia) {
+    await writeFoundVia(prisma, submission, contactId);
   }
 
   // Step 3: GHL Create Note (NON-FATAL)
@@ -176,4 +183,11 @@ async function linkTrackedCall(prisma, submission, contactId) {
   });
 }
 
-module.exports = { processSubmission, executeStep, linkTrackedCall };
+// The answer to "How did they find Gerrards?" on the GHL contact's lead_found_via field (same write as sl_lead_id).
+async function writeFoundVia(prisma, submission, contactId) {
+  return executeStep(prisma, submission.id, 'FOUND_VIA', () =>
+    ghlService.setCustomFields(contactId, { lead_found_via: foundVia.describe(submission.foundVia, submission.foundViaDetail) })
+  );
+}
+
+module.exports = { processSubmission, executeStep, linkTrackedCall, writeFoundVia };

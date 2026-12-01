@@ -41,6 +41,12 @@
         <span class="text-mid">Category</span>
         <span class="font-medium"><%= submission.category.label %></span>
       </div>
+      <% if (typeof foundViaText !== 'undefined' && foundViaText) { %>
+      <div class="flex justify-between">
+        <span class="text-mid">Found us via</span>
+        <span class="font-medium"><%= foundViaText %></span>
+      </div>
+      <% } %>
       <div class="flex justify-between">
         <span class="text-mid">Lead Source</span>
         <span class="font-medium"><%= submission.leadSource.label %></span>

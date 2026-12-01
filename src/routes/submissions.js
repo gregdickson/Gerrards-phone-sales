@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const authenticate = require('../middleware/authenticate');
 const config = require('../config');
 const callTracking = require('../services/call-tracking');
+const foundVia = require('../services/found-via');
 
 async function submissionRoutes(fastify) {
   fastify.addHook('preHandler', authenticate);
@@ -37,6 +38,7 @@ async function submissionRoutes(fastify) {
       leadSources,
       trackedCalls,
       describeCall: callTracking.describe,
+      foundViaOptions: foundVia.OPTIONS,
       csrfToken: await reply.generateCsrf(),
       googlePlacesApiKey: config.GOOGLE_PLACES_API_KEY,
       // Idempotency key for this form render — claimed on submit so a
@@ -65,6 +67,8 @@ async function submissionRoutes(fastify) {
     if (!body.postal_code?.trim()) errors.postal_code = 'Postal code is required';
     if (!body.lead_source_id?.trim()) errors.lead_source_id = 'Lead source is required';
     if (!body.notes?.trim()) errors.notes = 'Notes are required';
+    const found = foundVia.parse(body);
+    if (found.error) errors.found_via = found.error;
     if (!body.category_id?.trim()) errors.category_id = 'Category is required';
 
     const category = await fastify.prisma.insuranceCategory.findUnique({
@@ -85,6 +89,7 @@ async function submissionRoutes(fastify) {
         leadSources,
         trackedCalls,
         describeCall: callTracking.describe,
+        foundViaOptions: foundVia.OPTIONS,
         csrfToken: await reply.generateCsrf(),
         googlePlacesApiKey: config.GOOGLE_PLACES_API_KEY,
         // Carry the same token through a validation re-render: no row was
@@ -118,6 +123,8 @@ async function submissionRoutes(fastify) {
           country: body.country?.trim() || 'NZ',
           postalCode: body.postal_code?.trim() || null,
           notes: body.notes.trim(),
+          foundVia: found.key,
+          foundViaDetail: found.detail,
           trackedCallId: callTracking.ID_RE.test(body.tracked_call_id || '') ? body.tracked_call_id : null,
           submitToken,
         },
@@ -168,6 +175,7 @@ async function submissionRoutes(fastify) {
       pageTitle: 'Submission',
       user: request.user,
       submission,
+      foundViaText: foundVia.describe(submission.foundVia, submission.foundViaDetail),
       csrfToken: await reply.generateCsrf(),
     });
   });
