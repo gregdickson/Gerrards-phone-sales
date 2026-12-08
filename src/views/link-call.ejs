@@ -1,0 +1,33 @@
+<div class="max-w-lg mx-auto animate-in">
+  <div class="card p-8">
+    <h1 class="font-serif text-2xl italic mb-1" style="color: var(--brand-dark);">Which call was this?</h1>
+    <p class="text-mid text-sm mb-5"><%= submission.leadFirstName %> <%= submission.leadLastName %><%= submission.organisation ? ' · ' + submission.organisation : '' %></p>
+    <% if (submission.trackedCallId) { %>
+      <p class="text-sm">This lead is already linked to a call. Nothing to do.</p>
+    <% } else if (!calls.length) { %>
+      <p class="text-sm">No unlinked ad calls on your extension around the time you logged this lead. Nothing to do.</p>
+    <% } else { %>
+    <form method="POST" action="/submissions/<%= submission.id %>/link-call" class="space-y-4">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <fieldset class="rounded-lg border p-4" style="border-color: var(--brand); background: #fff7f1;">
+        <legend class="text-sm font-medium px-1">Did this lead come from one of these calls?</legend>
+        <p class="text-xs text-mid mb-3">These callers rang after clicking one of our ads. Picking the right call lets Google learn which ads bring in real business.</p>
+        <div class="space-y-2">
+          <% calls.forEach(function (c, i) { %>
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input type="radio" name="tracked_call_id" value="<%= c.id %>" <%= calls.length === 1 && i === 0 ? 'checked' : '' %>>
+            <span>Call at <%= describeCall(c) %></span>
+          </label>
+          <% }) %>
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input type="radio" name="tracked_call_id" value="">
+            <span>None of these (a referral, or a different call)</span>
+          </label>
+        </div>
+      </fieldset>
+      <button type="submit" class="btn-primary w-full">Save</button>
+    </form>
+    <% } %>
+    <p class="mt-6 text-sm"><a href="/submissions/<%= submission.id %>" class="text-mid underline">Back to the lead</a></p>
+  </div>
+</div>

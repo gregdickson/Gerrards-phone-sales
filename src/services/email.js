@@ -90,4 +90,35 @@ async function sendTranscription(email, staffName, details) {
   }
 }
 
-module.exports = { sendMagicLink, sendTranscription };
+
+const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// "Was this lead one of your tracked ad calls?" (src/services/link-nudge.js).
+async function sendLinkNudge(email, d) {
+  try {
+    const when = new Date(d.loggedAt).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    await mg.messages.create(config.MAILGUN_DOMAIN, {
+      from: config.EMAIL_FROM,
+      to: [email],
+      subject: `Quick one: was ${d.leadName} an ad call?`,
+      html: `
+        <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a2e;">
+          <h2 style="color: #ff7624; margin: 0 0 4px;">Gerrards Phone & Referral</h2>
+          <p>Hi ${esc(d.brokerName) || 'there'},</p>
+          <p>You logged <b>${esc(d.leadName)}</b>${d.organisation ? ` (${esc(d.organisation)})` : ''} on ${esc(when)}, but didn't pick a call.
+             Around then you answered ${d.calls.length === 1 ? 'a call' : `${d.calls.length} calls`} from one of our Google ads:</p>
+          <ul style="font-size: 14px; line-height: 1.7;">${d.calls.map((c) => `<li>Call at ${esc(c)}</li>`).join('')}</ul>
+          <p>If this lead was one of those callers, please pick the call. It takes 10 seconds and tells Google which ads bring in real business.</p>
+          <a href="${esc(d.url)}" style="display: inline-block; padding: 12px 24px; background: #ff7624; color: #fff; text-decoration: none; border-radius: 6px; margin: 8px 0 16px;">Pick the call</a>
+          <p style="color: #6b7280; font-size: 13px;">Not one of them (a referral, or a different call)? Ignore this email. We only ask once per lead.</p>
+        </div>
+      `,
+    });
+    return { success: true };
+  } catch (error) {
+    console.error('Link nudge email error:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+module.exports = { sendMagicLink, sendTranscription, sendLinkNudge };

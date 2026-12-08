@@ -3,6 +3,8 @@ const authenticate = require('../middleware/authenticate');
 const config = require('../config');
 const callTracking = require('../services/call-tracking');
 const foundVia = require('../services/found-via');
+const { candidateCalls } = require('../services/link-nudge');
+const { linkTrackedCall, writeFoundVia } = require('../services/submission-processor');
 
 async function submissionRoutes(fastify) {
   fastify.addHook('preHandler', authenticate);
@@ -178,6 +180,42 @@ async function submissionRoutes(fastify) {
       foundViaText: foundVia.describe(submission.foundVia, submission.foundViaDetail),
       csrfToken: await reply.generateCsrf(),
     });
+  });
+
+  // "Which call was this?" after the fact: from the follow-up email (src/services/link-nudge.js) or the confirmation page.
+  async function loadOwn(request) {
+    const s = await fastify.prisma.submission.findUnique({ where: { id: request.params.id }, include: { salesperson: true } });
+    return s && s.salespersonUserId === request.user.id ? s : null;
+  }
+
+  fastify.get('/submissions/:id/link-call', async (request, reply) => {
+    const submission = await loadOwn(request);
+    if (!submission) { reply.flash('error', 'Submission not found.'); return reply.redirect('/'); }
+    const calls = submission.trackedCallId ? [] : await candidateCalls(submission, request.user.threecxExt);
+    return reply.view('link-call.ejs', {
+      pageTitle: 'Which call was this?', user: request.user, submission, calls,
+      describeCall: callTracking.describe, csrfToken: await reply.generateCsrf(),
+    });
+  });
+
+  fastify.post('/submissions/:id/link-call', async (request, reply) => {
+    const submission = await loadOwn(request);
+    if (!submission) { reply.flash('error', 'Submission not found.'); return reply.redirect('/'); }
+    const back = `/submissions/${submission.id}`;
+    const picked = (request.body.tracked_call_id || '').trim();
+    if (!picked) { reply.flash('success', 'Thanks. Left as not an ad call.'); return reply.redirect(back); }
+    if (submission.trackedCallId) { reply.flash('success', 'This lead is already linked to a call.'); return reply.redirect(back); }
+    const calls = await candidateCalls(submission, request.user.threecxExt);
+    if (!calls.some((c) => c.id === picked)) { reply.flash('error', 'That call is no longer available to link.'); return reply.redirect(back); }
+    if (!submission.ghlContactId) { reply.flash('error', 'This lead has no GHL contact yet, so the call cannot be linked. Ask an admin.'); return reply.redirect(back); }
+    // A tracked call came from an ad click, so "Didn't say" becomes "Google ad" (any other answer the broker gave is kept).
+    const data = { trackedCallId: picked };
+    if (!submission.foundVia || submission.foundVia === 'unknown') data.foundVia = 'google_ad';
+    const updated = await fastify.prisma.submission.update({ where: { id: submission.id }, data, include: { salesperson: true } });
+    const r = await linkTrackedCall(fastify.prisma, updated, updated.ghlContactId);
+    if (data.foundVia) await writeFoundVia(fastify.prisma, updated, updated.ghlContactId);
+    reply.flash(r.success ? 'success' : 'error', r.success ? 'Call linked. Thanks!' : 'Saved, but the link failed. An admin will retry it.');
+    return reply.redirect(back);
   });
 
   // GET /my-submissions — recent submissions

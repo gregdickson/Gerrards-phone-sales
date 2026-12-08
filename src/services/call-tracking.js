@@ -55,11 +55,19 @@ async function linkCall(trackedCallId, ghlContactId, by) {
   return r;
 }
 
+// SettledLoop gives the Google Ads campaign ID; brokers should see a name (enabled Gerrards campaigns, 9 Dec 2026).
+const CAMPAIGNS = {
+  '21008569587': 'Commercial Property', '21019518421': 'Airbnb & Short Stay', '22653843285': 'Commercial Vehicles',
+  '23052611258': 'Google ad (PMax)', '23245209263': 'General Business', '23456617605': 'Rural', '24125580157': 'Landlord',
+  '24180273569': 'Google ad (Demand Gen)', '24545184939': 'Google ad (Horowhenua video)',
+};
+const campaignName = (c) => (c && CAMPAIGNS[String(c)]) || (/^[0-9]{6,}$/.test(String(c || '')) ? 'Google ad' : c);
+
 /** "10:14 · 4 min · 0800 111 002 · cmv-search" for the form. */
 function describe(call) {
   const t = new Date(call.startedAt).toLocaleTimeString('en-NZ', { timeZone: 'Pacific/Auckland', hour: 'numeric', minute: '2-digit' });
   const mins = call.talkS ? (call.talkS < 60 ? `${call.talkS} s` : `${Math.round(call.talkS / 60)} min`) : '';
-  return [t, mins, call.campaign || (call.products || []).join(', ') || null].filter(Boolean).join(' · ');
+  return [t, mins, campaignName(call.campaign) || (call.products || []).join(', ') || null].filter(Boolean).join(' · ');
 }
 
 module.exports = { enabled, linkableCalls, linkCall, describe, ID_RE };

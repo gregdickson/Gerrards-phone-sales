@@ -156,6 +156,9 @@ model Submission {
   foundVia              String?           @map("found_via")
   foundViaDetail        String?           @map("found_via_detail")
 
+  // When the "did you mean this tracked call?" follow-up email went to the broker (src/services/link-nudge.js).
+  linkNudgeSentAt       DateTime?         @map("link_nudge_sent_at")
+
   // Per-form idempotency key. Unique constraint blocks duplicate rows from
   // double-clicks / back-button resubmits even under a concurrent race.
   submitToken           String?           @unique @map("submit_token")

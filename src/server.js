@@ -109,11 +109,21 @@ function scheduleLostSync(app) {
   setInterval(run, SIX_HOURS).unref();        // then every 6h
 }
 
+// "Was this lead one of your tracked ad calls?" follow-up emails to brokers (src/services/link-nudge.js), every 30 min.
+function scheduleLinkNudges(app) {
+  if (process.env.LINK_NUDGE_ENABLED === 'false') return;
+  const { runLinkNudges } = require('./services/link-nudge');
+  const run = () => runLinkNudges(prisma, { log: (m) => app.log.info(m) }).catch((err) => app.log.error({ err }, 'link-nudge run failed'));
+  setTimeout(run, 60_000).unref();
+  setInterval(run, 30 * 60 * 1000).unref();
+}
+
 async function start() {
   try {
     const app = await build();
     await app.listen({ port: config.PORT, host: '0.0.0.0' });
     scheduleLostSync(app);
+    scheduleLinkNudges(app);
   } catch (err) {
     fastify.log.error(err);
     process.exit(1);
