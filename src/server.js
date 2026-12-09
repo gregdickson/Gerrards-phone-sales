@@ -9,6 +9,14 @@ async function build() {
   // Decorate with prisma
   fastify.decorate('prisma', prisma);
 
+  // Internal staff tool: keep every response (pages, redirects, static files)
+  // out of search engines. Header, not robots.txt Disallow, so crawlers can
+  // still fetch a URL and see the noindex.
+  fastify.addHook('onSend', async (request, reply, payload) => {
+    reply.header('X-Robots-Tag', 'noindex, nofollow');
+    return payload;
+  });
+
   // Parse form bodies
   await fastify.register(require('@fastify/formbody'));
 
